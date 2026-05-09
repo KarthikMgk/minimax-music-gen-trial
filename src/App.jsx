@@ -1,7 +1,10 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import './App.css'
 
 const API_TOKEN = import.meta.env.VITE_MINIMAX_API_TOKEN
+
+const POLL_INTERVAL = 3000
+const MAX_POLL_ATTEMPTS = 60
 
 function App() {
   const [prompt, setPrompt] = useState('')
@@ -9,38 +12,52 @@ function App() {
   const [audioUrl, setAudioUrl] = useState(null)
   const [playing, setPlaying] = useState(false)
   const [progress, setProgress] = useState(0)
+  const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [error, setError] = useState(null)
   const audioRef = useRef(null)
+  const pollAbortRef = useRef(null)
 
   useEffect(() => {
     audioRef.current = new Audio()
-    audioRef.current.addEventListener('timeupdate', () => {
-      const display = document.getElementById('time-display')
-      if (display && audioRef.current.duration) {
-        const current = formatTime(audioRef.current.currentTime)
-        const total = formatTime(audioRef.current.duration)
-        display.textContent = `${current} / ${total}`
+
+    const handleTimeUpdate = () => {
+      if (audioRef.current && audioRef.current.duration) {
+        setCurrentTime(audioRef.current.currentTime)
         setProgress((audioRef.current.currentTime / audioRef.current.duration) * 100)
       }
-    })
-    audioRef.current.addEventListener('loadedmetadata', () => {
-      setDuration(audioRef.current.duration)
-    })
-    audioRef.current.addEventListener('ended', () => {
+    }
+
+    const handleLoadedMetadata = () => {
+      if (audioRef.current) {
+        setDuration(audioRef.current.duration)
+      }
+    }
+
+    const handleEnded = () => {
       setPlaying(false)
       setProgress(0)
-      const display = document.getElementById('time-display')
-      if (display) display.textContent = '0:00 / 0:00'
-    })
+      setCurrentTime(0)
+    }
+
+    audioRef.current.addEventListener('timeupdate', handleTimeUpdate)
+    audioRef.current.addEventListener('loadedmetadata', handleLoadedMetadata)
+    audioRef.current.addEventListener('ended', handleEnded)
+
     return () => {
       if (audioRef.current) {
         audioRef.current.pause()
+        audioRef.current.removeEventListener('timeupdate', handleTimeUpdate)
+        audioRef.current.removeEventListener('loadedmetadata', handleLoadedMetadata)
+        audioRef.current.removeEventListener('ended', handleEnded)
+      }
+      if (pollAbortRef.current) {
+        pollAbortRef.current = false
       }
     }
   }, [])
 
-  const generateMusic = async () => {
+  const generateMusic = useCallback(async () => {
     if (!prompt.trim()) return
     if (!API_TOKEN) {
       setError('API token not configured. Add VITE_MINIMAX_API_TOKEN to your .env file.')
@@ -50,6 +67,8 @@ function App() {
     setGenerating(true)
     setError(null)
     setAudioUrl(null)
+    setProgress(0)
+    setCurrentTime(0)
 
     try {
       const response = await fetch('https://api.minimax.io/v1/music_generation', {
@@ -74,20 +93,25 @@ function App() {
       }
 
       const data = await response.json()
-      const taskId = data.task_id
 
-      pollForCompletion(taskId)
+      if (!data.task_id) {
+        throw new Error('Invalid response: missing task_id')
+      }
+
+      pollForCompletion(data.task_id)
     } catch (err) {
       setError(err.message)
       setGenerating(false)
     }
-  }
+  }, [prompt])
 
-  const pollForCompletion = async (taskId) => {
-    const maxAttempts = 60
+  const pollForCompletion = useCallback(async (taskId) => {
     let attempts = 0
+    pollAbortRef.current = true
 
     const poll = async () => {
+      if (!pollAbortRef.current) return
+
       try {
         const response = await fetch(`https://api.minimax.io/v1/music_generation/${taskId}`, {
           headers: {
@@ -102,6 +126,9 @@ function App() {
         const data = await response.json()
 
         if (data.status === 'completed') {
+          if (!data.audio_url) {
+            throw new Error('Invalid response: missing audio_url')
+          }
           setAudioUrl(data.audio_url)
           audioRef.current.src = data.audio_url
           setGenerating(false)
@@ -109,35 +136,40 @@ function App() {
           throw new Error('Music generation failed')
         } else {
           attempts++
-          if (attempts < maxAttempts) {
-            setTimeout(poll, 3000)
-          } else {
+          if (attempts < MAX_POLL_ATTEMPTS && pollAbortRef.current) {
+            setTimeout(poll, POLL_INTERVAL)
+          } else if (attempts >= MAX_POLL_ATTEMPTS) {
             throw new Error('Generation timed out')
           }
         }
       } catch (err) {
-        setError(err.message)
-        setGenerating(false)
+        if (pollAbortRef.current) {
+          setError(err.message)
+          setGenerating(false)
+        }
       }
     }
 
     poll()
-  }
+  }, [])
 
-  const togglePlay = () => {
+  const togglePlay = useCallback(() => {
+    if (!audioRef.current || !audioUrl) return
+
     if (playing) {
       audioRef.current.pause()
     } else {
       audioRef.current.play()
     }
     setPlaying(!playing)
-  }
+  }, [playing, audioUrl])
 
-  const handleProgressClick = (e) => {
+  const handleProgressClick = useCallback((e) => {
+    if (!audioRef.current || !duration) return
     const rect = e.currentTarget.getBoundingClientRect()
     const percent = (e.clientX - rect.left) / rect.width
-    audioRef.current.currentTime = percent * audioRef.current.duration
-  }
+    audioRef.current.currentTime = percent * duration
+  }, [duration])
 
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60)
@@ -191,8 +223,8 @@ function App() {
               <div className="progress-bar" onClick={handleProgressClick}>
                 <div className="progress-fill" style={{ width: `${progress}%` }}></div>
               </div>
-              <span className="time-display" id="time-display">
-                0:00 / {formatTime(duration)}
+              <span className="time-display">
+                {formatTime(currentTime)} / {formatTime(duration)}
               </span>
             </div>
           </div>
