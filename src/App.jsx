@@ -6,6 +6,39 @@ const API_TOKEN = import.meta.env.VITE_MINIMAX_API_TOKEN
 const POLL_INTERVAL = 3000
 const MAX_POLL_ATTEMPTS = 60
 
+const WaveIcon = () => (
+  <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path
+      d="M8 28C8 28 12 20 16 20C20 20 20 36 24 36C28 36 28 16 32 16C36 16 40 28 40 28"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      fill="none"
+    />
+  </svg>
+)
+
+const PlayIcon = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor">
+    <path d="M8 5v14l11-7z" />
+  </svg>
+)
+
+const PauseIcon = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor">
+    <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+  </svg>
+)
+
+const DownloadIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+    <polyline points="7 10 12 15 17 10" />
+    <line x1="12" y1="15" x2="12" y2="3" />
+  </svg>
+)
+
 function App() {
   const [prompt, setPrompt] = useState('')
   const [generating, setGenerating] = useState(false)
@@ -180,57 +213,72 @@ function App() {
   return (
     <div className="app">
       <header className="header">
-        <h1>Minimax Music Generator</h1>
+        <div className="logo-mark">
+          <WaveIcon />
+        </div>
+        <h1>SoundForge</h1>
+        <p>Professional music generation</p>
       </header>
 
       <section className="prompt-section">
+        <label className="prompt-label" htmlFor="music-prompt">Describe your track</label>
         <textarea
+          id="music-prompt"
           className="prompt-textarea"
-          placeholder="Describe the music you want to generate... (e.g., 'Indie folk, melancholic, introspective')"
+          placeholder="Indie folk, melancholic, introspective with acoustic guitar..."
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           disabled={generating}
         />
-        <button
-          className="generate-btn"
-          onClick={generateMusic}
-          disabled={generating || !prompt.trim()}
-        >
-          {generating ? 'Generating...' : 'Generate'}
-        </button>
+        <div className="prompt-actions">
+          <button
+            className="generate-btn"
+            onClick={generateMusic}
+            disabled={generating || !prompt.trim()}
+          >
+            {generating ? 'Generating...' : 'Generate'}
+          </button>
+        </div>
       </section>
 
       {error && (
-        <section className="status-section" style={{ color: '#c00' }}>
-          <p>Error: {error}</p>
+        <section className="status-section error fade-in">
+          <p>{error}</p>
         </section>
       )}
 
       {generating && !audioUrl && (
-        <section className="status-section">
+        <section className="status-section fade-in">
           <div className="spinner"></div>
-          <p>Generating your music... this may take a minute.</p>
+          <p>Creating your track...</p>
         </section>
       )}
 
       {audioUrl && (
-        <section className="player-section">
+        <section className="player-section fade-in">
+          <div className="player-header">
+            <span className="player-badge">Track</span>
+            <span className="player-title">Generated Track</span>
+          </div>
           <div className="player-controls">
             <button className="play-btn" onClick={togglePlay}>
-              {playing ? '❚❚' : '▶'}
+              {playing ? <PauseIcon /> : <PlayIcon />}
             </button>
             <div className="progress-container">
               <div className="progress-bar" onClick={handleProgressClick}>
                 <div className="progress-fill" style={{ width: `${progress}%` }}></div>
               </div>
               <span className="time-display">
-                {formatTime(currentTime)} / {formatTime(duration)}
+                {formatTime(currentTime)} <span>/</span> {formatTime(duration)}
               </span>
             </div>
           </div>
-          <a href={audioUrl} download className="download-btn">
-            Download
-          </a>
+          <div className="player-actions">
+            <a href={audioUrl} download className="download-btn">
+              <DownloadIcon />
+              Download
+            </a>
+          </div>
         </section>
       )}
     </div>
