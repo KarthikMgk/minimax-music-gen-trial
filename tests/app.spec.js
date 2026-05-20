@@ -24,3 +24,14 @@ test('generate button enables when prompt is typed', async ({ page }) => {
   await promptInput.fill('Upbeat jazz with saxophone');
   await expect(button).toBeEnabled();
 });
+
+test('lyrics textarea is hidden on load', async ({ page }) => {
+  await page.goto('http://localhost:5173');
+  await expect(page.locator('#lyrics-input')).not.toBeVisible();
+});
+
+test('clicking lyrics toggle shows lyrics textarea', async ({ page }) => {
+  await page.goto('http://localhost:5173');
+  await page.locator('.lyrics-toggle').click();
+  await expect(page.locator('#lyrics-input')).toBeVisible();
+});
