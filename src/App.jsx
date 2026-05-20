@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import './App.css'
+import { generateLyrics, generateMusic as apiGenerateMusic } from './api/minimax.js'
 
 const API_TOKEN = import.meta.env.VITE_MINIMAX_API_TOKEN
 
@@ -100,51 +101,29 @@ function App() {
     setProgress(0)
     setCurrentTime(0)
 
+    const finalLyricsInput = lyrics.trim()
+    const needsAutoLyrics = !finalLyricsInput
+    setAutoLyrics(needsAutoLyrics)
+
     try {
-      const response = await fetch('https://api.minimax.io/v1/music_generation', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${API_TOKEN}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          model: 'music-2.6',
-          prompt: prompt,
-          lyrics: 'la la la la la la la la',
-          audio_setting: {
-            sample_rate: 44100,
-            bitrate: 256000,
-            format: 'mp3'
-          }
-        })
-      })
+      let finalLyrics = finalLyricsInput
 
-      if (!response.ok) {
-        throw new Error(`API error: ${response.status}`)
+      if (needsAutoLyrics) {
+        setStep('generating-lyrics')
+        finalLyrics = await generateLyrics(prompt, API_TOKEN)
       }
 
-      const data = await response.json()
-
-      if (data.base_resp?.status_code !== 0) {
-        throw new Error(data.base_resp?.status_msg || 'API error')
-      }
-
-      if (!data.data?.audio) {
-        throw new Error('Invalid response: missing audio data')
-      }
-
-      // API returns hex-encoded MP3 — convert to a blob URL for playback
-      const hex = data.data.audio
-      const bytes = new Uint8Array(hex.match(/.{1,2}/g).map(b => parseInt(b, 16)))
-      const blob = new Blob([bytes], { type: 'audio/mp3' })
-      const url = URL.createObjectURL(blob)
+      setStep('generating-music')
+      const url = await apiGenerateMusic(prompt, finalLyrics, API_TOKEN)
 
       setAudioUrl(url)
       audioRef.current.src = url
+      setStep('idle')
     } catch (err) {
       setError(err.message)
+      setStep('idle')
     }
-  }, [prompt])
+  }, [prompt, lyrics])
 
   const togglePlay = useCallback(() => {
     if (!audioRef.current || !audioUrl) return
