@@ -3,8 +3,6 @@ import './App.css'
 
 const API_TOKEN = import.meta.env.VITE_MINIMAX_API_TOKEN
 
-const POLL_INTERVAL = 3000
-const MAX_POLL_ATTEMPTS = 60
 
 const WaveIcon = () => (
   <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -49,7 +47,6 @@ function App() {
   const [duration, setDuration] = useState(0)
   const [error, setError] = useState(null)
   const audioRef = useRef(null)
-  const pollAbortRef = useRef(null)
 
   useEffect(() => {
     audioRef.current = new Audio()
@@ -84,9 +81,7 @@ function App() {
         audioRef.current.removeEventListener('loadedmetadata', handleLoadedMetadata)
         audioRef.current.removeEventListener('ended', handleEnded)
       }
-      if (pollAbortRef.current) {
-        pollAbortRef.current = false
-      }
+
     }
   }, [])
 
@@ -113,6 +108,7 @@ function App() {
         body: JSON.stringify({
           model: 'music-2.6',
           prompt: prompt,
+          lyrics: 'la la la la la la la la',
           audio_setting: {
             sample_rate: 44100,
             bitrate: 256000,
@@ -127,64 +123,28 @@ function App() {
 
       const data = await response.json()
 
-      if (!data.task_id) {
-        throw new Error('Invalid response: missing task_id')
+      if (data.base_resp?.status_code !== 0) {
+        throw new Error(data.base_resp?.status_msg || 'API error')
       }
 
-      pollForCompletion(data.task_id)
+      if (!data.data?.audio) {
+        throw new Error('Invalid response: missing audio data')
+      }
+
+      // API returns hex-encoded MP3 — convert to a blob URL for playback
+      const hex = data.data.audio
+      const bytes = new Uint8Array(hex.match(/.{1,2}/g).map(b => parseInt(b, 16)))
+      const blob = new Blob([bytes], { type: 'audio/mp3' })
+      const url = URL.createObjectURL(blob)
+
+      setAudioUrl(url)
+      audioRef.current.src = url
+      setGenerating(false)
     } catch (err) {
       setError(err.message)
       setGenerating(false)
     }
   }, [prompt])
-
-  const pollForCompletion = useCallback(async (taskId) => {
-    let attempts = 0
-    pollAbortRef.current = true
-
-    const poll = async () => {
-      if (!pollAbortRef.current) return
-
-      try {
-        const response = await fetch(`https://api.minimax.io/v1/music_generation/${taskId}`, {
-          headers: {
-            'Authorization': `Bearer ${API_TOKEN}`
-          }
-        })
-
-        if (!response.ok) {
-          throw new Error(`Poll error: ${response.status}`)
-        }
-
-        const data = await response.json()
-
-        if (data.status === 'completed') {
-          if (!data.audio_url) {
-            throw new Error('Invalid response: missing audio_url')
-          }
-          setAudioUrl(data.audio_url)
-          audioRef.current.src = data.audio_url
-          setGenerating(false)
-        } else if (data.status === 'failed') {
-          throw new Error('Music generation failed')
-        } else {
-          attempts++
-          if (attempts < MAX_POLL_ATTEMPTS && pollAbortRef.current) {
-            setTimeout(poll, POLL_INTERVAL)
-          } else if (attempts >= MAX_POLL_ATTEMPTS) {
-            throw new Error('Generation timed out')
-          }
-        }
-      } catch (err) {
-        if (pollAbortRef.current) {
-          setError(err.message)
-          setGenerating(false)
-        }
-      }
-    }
-
-    poll()
-  }, [])
 
   const togglePlay = useCallback(() => {
     if (!audioRef.current || !audioUrl) return

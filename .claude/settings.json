@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // .tool_response.filePath // empty' | { read -r f; case \"$f\" in *.js|*.jsx) npm run build 2>&1 | tail -5 ;; esac; } 2>/dev/null || true",
+            "statusMessage": "Checking build..."
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.command // empty' | { read -r cmd; case \"$cmd\" in *git\\ commit*) npm run build 2>&1 | tail -10 ;; esac; } 2>/dev/null || true",
+            "statusMessage": "Verifying build after commit..."
+          }
+        ]
+      }
+    ]
+  }
+}

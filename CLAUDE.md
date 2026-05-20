@@ -25,6 +25,17 @@ Read AGENTS.md first for full project context, architecture, and conventions.
 - The app calls Minimax APIs directly from the browser — CORS is allowed by Minimax for browser clients
 - Validate all API responses via `base_resp.status_code` before using `data`
 
+## Automated Hooks
+
+These run automatically via `.claude/settings.json`:
+
+| Trigger | Action |
+|---|---|
+| Edit any `.js` or `.jsx` file | Runs `npm run build` — catches syntax/import errors immediately |
+| Run a `git commit` command | Runs `npm run build` — confirms the committed state builds cleanly |
+
+To activate hooks in a new session, open `/hooks` once (reloads config) or restart Claude Code.
+
 ## Slash Commands Available
 
 | Command | Purpose |
