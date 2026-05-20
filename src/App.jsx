@@ -39,7 +39,8 @@ const DownloadIcon = () => (
 
 function App() {
   const [prompt, setPrompt] = useState('')
-  const [generating, setGenerating] = useState(false)
+  const [step, setStep] = useState('idle') // 'idle' | 'generating-lyrics' | 'generating-music'
+  const [autoLyrics, setAutoLyrics] = useState(false)
   const [audioUrl, setAudioUrl] = useState(null)
   const [playing, setPlaying] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -94,7 +95,6 @@ function App() {
       return
     }
 
-    setGenerating(true)
     setError(null)
     setAudioUrl(null)
     setProgress(0)
@@ -141,10 +141,8 @@ function App() {
 
       setAudioUrl(url)
       audioRef.current.src = url
-      setGenerating(false)
     } catch (err) {
       setError(err.message)
-      setGenerating(false)
     }
   }, [prompt])
 
@@ -190,7 +188,7 @@ function App() {
           placeholder="Indie folk, melancholic, introspective with acoustic guitar..."
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          disabled={generating}
+          disabled={step !== 'idle'}
         />
         <div className="lyrics-toggle" onClick={() => setShowLyrics(v => !v)}>
           <span className={`toggle-switch${showLyrics ? ' on' : ''}`} />
@@ -207,7 +205,7 @@ function App() {
             placeholder="Write your own lyrics, or leave empty to auto-generate"
             value={lyrics}
             onChange={(e) => setLyrics(e.target.value)}
-            disabled={generating}
+            disabled={step !== 'idle'}
           />
         )}
 
@@ -215,9 +213,9 @@ function App() {
           <button
             className="generate-btn"
             onClick={generateMusic}
-            disabled={generating || !prompt.trim()}
+            disabled={step !== 'idle' || !prompt.trim()}
           >
-            {generating ? 'Generating...' : 'Generate'}
+            {step !== 'idle' ? 'Generating...' : 'Generate'}
           </button>
         </div>
       </section>
@@ -228,10 +226,30 @@ function App() {
         </section>
       )}
 
-      {generating && !audioUrl && (
-        <section className="status-section fade-in">
-          <div className="spinner"></div>
-          <p>Creating your track...</p>
+      {(step === 'generating-lyrics' || step === 'generating-music') && (
+        <section className="step-progress fade-in">
+          {autoLyrics && (
+            <div className="step-item step-lyrics">
+              <div className={`step-icon ${step === 'generating-lyrics' ? 'active' : 'done'}`} />
+              <div className="step-text">
+                <span className="step-label">Lyrics generated</span>
+                <span className="step-sublabel">auto-generated from your prompt</span>
+              </div>
+            </div>
+          )}
+          <div className="step-item step-music">
+            <div className={`step-icon ${step === 'generating-music' ? 'active' : 'pending'}`} />
+            <div className="step-text">
+              <span className="step-label">Generating music</span>
+              <span className="step-sublabel">this takes about 30–60 seconds</span>
+            </div>
+          </div>
+          <div className="step-item">
+            <div className="step-icon pending" />
+            <div className="step-text">
+              <span className="step-label" style={{ opacity: 0.4 }}>Ready to play</span>
+            </div>
+          </div>
         </section>
       )}
 
