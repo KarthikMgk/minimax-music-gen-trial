@@ -46,6 +46,8 @@ function App() {
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [error, setError] = useState(null)
+  const [lyrics, setLyrics] = useState('')
+  const [showLyrics, setShowLyrics] = useState(false)
   const audioRef = useRef(null)
 
   useEffect(() => {
@@ -190,6 +192,25 @@ function App() {
           onChange={(e) => setPrompt(e.target.value)}
           disabled={generating}
         />
+        <div className="lyrics-toggle" onClick={() => setShowLyrics(v => !v)}>
+          <span className={`toggle-switch${showLyrics ? ' on' : ''}`} />
+          <span className="toggle-label">Add lyrics</span>
+          {!showLyrics && (
+            <span className="toggle-hint">leave empty to auto-generate</span>
+          )}
+        </div>
+
+        {showLyrics && (
+          <textarea
+            id="lyrics-input"
+            className="lyrics-textarea"
+            placeholder="Write your own lyrics, or leave empty to auto-generate"
+            value={lyrics}
+            onChange={(e) => setLyrics(e.target.value)}
+            disabled={generating}
+          />
+        )}
+
         <div className="prompt-actions">
           <button
             className="generate-btn"
